@@ -63,7 +63,7 @@ end
 function solve_sim(grid, ϵ, λ, NA=nothing;
                    Nmodes=nothing, source=nothing, m=1,
                    select=nothing, report=true, purcell=true, plots = true,
-                   tol=1e-6, maxiter=3000, pml_kwargs...)
+                   tol=1e-6, maxiter=3000, z_emitter=nothing, pml_kwargs...)
     @assert Nmodes !== nothing || source !== nothing "provide Nmodes and/or source"
     m == 1 || error("solve_sim supports m = 1 only in this version (got m = $m)")
     source === nothing || _check_source(source, m)
@@ -73,7 +73,8 @@ function solve_sim(grid, ϵ, λ, NA=nothing;
     modes = nothing
     if Nmodes !== nothing
         raw   = _solve_eig(A, grid, λ, Nmodes, tol, maxiter)
-        modes = [analyze_mode(md, grid, ϵ, inv_ϵr) for md in raw]
+        weight = _reciprocity_weight(grid, λ; m, pml_kwargs...)
+        modes = [analyze_mode(md, grid, ϵ, inv_ϵr; weight, z_emitter) for md in raw]
         if NA !== nothing
             mon   = default_monitors(grid)
             modes = [(; md..., analyze_collection(md, grid, Ce; NA, monitors=mon)...)

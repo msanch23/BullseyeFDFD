@@ -124,7 +124,7 @@ From $v^\dagger\left[\mathbf{A}-k_0^2\mathbf{I}\right]= \frac{\partial g}{\parti
 
 We've taken this as far as we can go. To find $v$ we will need an adjoint source $\left(\frac{\partial g}{\partial \mathbf{e}}\right)^\dagger$ for **each** FOM.
 ## Modal Volume, $V$
-We want to find how the modal volume, $V$ changes with respect to the permittivity distribution, $\epsilon$. i.e. we want $\frac{d V}{d\epsilon}$.
+We want to find how the modal volume, $V$, changes with respect to the permittivity distribution, $\epsilon$, i.e. we want $\frac{d V}{d\epsilon}$.
 
 From above,
 $$\begin{equation}\begin{aligned}
@@ -135,81 +135,43 @@ $$\begin{equation}\begin{aligned}
 \left[\mathbf{A}-k_0^2\mathbf{I}\right]^\dagger v= \left(\frac{\partial V}{\partial e}\right)^\dagger
 \end{aligned}\end{equation}$$
 
-Notice that we only need $\frac{\partial V}{\partial\epsilon}$, and $\left(\frac{\partial V}{\partial e}\right)^\dagger$, both of which depend on our definition of $V$. 
+Notice that we only need $\frac{\partial V}{\partial\epsilon}$, and $\left(\frac{\partial V}{\partial e}\right)^\dagger$, both of which depend on our definition of $V$.
 
-We calculate $V$ as
+### Definition: quasinormal-mode volume at the emitter
+The cavity mode leaks, so its complex eigenvalue makes the outgoing field grow with distance, and the energy $\int\epsilon|\mathbf{E}|^2\mathrm{dV}$ has no finite total: it keeps counting radiated energy as the region grows. The quasinormal-mode (QNM) volume (Sauvan et al., PRL 110, 237401 (2013)) replaces the energy with the non-conjugate product,
 $$\begin{equation}\begin{aligned}
-V=\frac{\int\epsilon|\mathbf{E}|^2\mathrm{dV}}{\mathrm{max}(\epsilon|\mathbf{E}|^2)}
+\tilde{V}=\frac{\int\left(\epsilon\,\mathbf{E}\cdot\mathbf{E}-\mu\,\mathbf{H}\cdot\mathbf{H}\right)\mathrm{d}\tilde{V}}{2\,\epsilon(\mathbf{r}_0)\left[\mathbf{E}(\mathbf{r}_0)\cdot\hat{\mathbf{u}}\right]^2}=\frac{\int\epsilon\,\mathbf{E}\cdot\mathbf{E}\,\mathrm{d}\tilde{V}}{\epsilon(\mathbf{r}_0)\left[\mathbf{E}(\mathbf{r}_0)\cdot\hat{\mathbf{u}}\right]^2},
+\end{aligned}\end{equation}$$
+over the whole domain including the PML, in its stretched coordinates $\mathrm{d}\tilde{V}=2\pi\tilde{\rho}\,S_\rho S_z\,\mathrm{d}\rho\,\mathrm{d}z$, where the outgoing field decays and the integral converges, independent of the PML. The electric and magnetic halves are equal for an eigenmode ($\nabla\times\nabla\times\mathbf{E}=\tilde{k}^2\epsilon\mathbf{E}$ and integration by parts), so we keep the electric one. $\mathbf{r}_0$ is the emitter, by default on the axis at the slab's mid-plane, and $\hat{\mathbf{u}}$ its dipole orientation. $\tilde{V}$ is complex; the Purcell factor of the resonance at the emitter is
+$$\begin{equation}\begin{aligned}
+F_p=\frac{3}{4\pi^2}\,Q\left(\frac{\lambda}{n}\right)^3\mathrm{Re}\left(\frac{1}{\tilde{V}}\right),\qquad V\equiv\frac{1}{\mathrm{Re}(1/\tilde{V})},
+\end{aligned}\end{equation}$$
+so $V$ is the real volume in $F_p=\frac{3}{4\pi^2}Q/V$ (in $(\lambda/n)^3$, $n$ at the emitter). At high $Q$, $\mathrm{Im}\,\tilde{V}\to0$ and $V$ approaches the energy volume of the near field. $F_p$ is the resonant part of the emitter's LDOS; the driven-dipole LDOS adds the non-resonant background.
+
+### Discretized, $m=\pm1$
+A single $e^{im\phi}$ harmonic has $\mathbf{E}\cdot\mathbf{E}\propto e^{2im\phi}$, which integrates to zero over $\phi$, so the product pairs the mode with its mirror ($-m$) partner: $E_\phi\to-E_\phi$. On the Yee grid each component $c\in\{\rho,\phi,z\}$ at node $i$ carries its stretched node volume $W_{c,i}$ (per $2\pi$), with the partner's minus sign on $E_\phi$ — the same weight that makes $\mathbf{W}\mathbf{C}_h\mathbf{C}_e$ complex-symmetric, so the left eigenvector is $\psi\propto\overline{\mathbf{W}[\epsilon]\mathbf{e}}$. Then
+$$\begin{equation}\begin{aligned}
+N=2\pi\sum_{c,i}W_{c,i}\,\epsilon_{c,i}\,E_{c,i}^2,\qquad \tilde{V}=\frac{N}{E_0},
+\end{aligned}\end{equation}$$
+where $N/2\pi$ is the denominator $\psi^\dagger\mathbf{e}$ of $\frac{\partial k_0^2}{\partial\epsilon}$ (up to $\psi$'s scale). On the axis the linear dipole's standing wave has $\epsilon\,\mathbf{E}\cdot\mathbf{E}=(\epsilon_{\rho\rho}+\epsilon_{\phi\phi})E_\rho^2$; with the emitter at height $z_0$ between $E_\rho$'s axis nodes $j$ and $j+1$ (weights $1-s$, $s$),
+$$\begin{equation}\begin{aligned}
+E_0=(1-s)F_j+sF_{j+1},\qquad F_j=\left(\epsilon_{\rho\rho,(1,j)}+\epsilon_{\phi\phi,(1,j)}\right)E_{\rho,(1,j)}^2.
 \end{aligned}\end{equation}$$
 
-when discretized we have
-
+### Derivatives
+$\tilde{V}$ has no conjugates: it is holomorphic in $\mathbf{e}$ and in $\epsilon$. It is also homogeneous of degree 0 in $\mathbf{e}$, so $\frac{\partial\tilde{V}}{\partial\mathbf{e}}\,\mathbf{e}=0$ and the eigenvector's scale and phase drop out. With $E_{c,j}$ any node,
 $$\begin{equation}\begin{aligned}
-V=\frac{\sum_i\left[\sum_{c\in\rho,\phi,z}\epsilon_{c,i}|\mathbf{E}_{c,i}|^2\right]\Delta V_i}{\mathrm{max_i}(\sum_{c\in\rho,\phi,z}\epsilon_{c,i}|\mathbf{E}_{c,i}|^2)}
+\frac{\partial\tilde{V}}{\partial E_{c,j}}&=\frac{4\pi W_{c,j}\,\epsilon_{c,j}E_{c,j}}{E_0}-\frac{N}{E_0^2}\frac{\partial E_0}{\partial E_{c,j}},\\
+\frac{\partial\tilde{V}}{\partial\epsilon_{c,j}}&=\frac{2\pi W_{c,j}\,E_{c,j}^2}{E_0}-\frac{N}{E_0^2}\frac{\partial E_0}{\partial\epsilon_{c,j}},
 \end{aligned}\end{equation}$$
+where $E_0$ depends only on the two axis nodes: $\frac{\partial E_0}{\partial E_{\rho,(1,j)}}=2(1-s)(\epsilon_{\rho\rho}+\epsilon_{\phi\phi})_{(1,j)}E_{\rho,(1,j)}$ and $\frac{\partial E_0}{\partial\epsilon_{\rho\rho,(1,j)}}=\frac{\partial E_0}{\partial\epsilon_{\phi\phi,(1,j)}}=(1-s)E_{\rho,(1,j)}^2$ (and the same with $s$ at $j+1$).
 
-If we let
-
+$V=1/\mathrm{Re}(1/\tilde{V})$ is real, with
 $$\begin{equation}\begin{aligned}
-W_i=\sum_{c\in\rho,\phi,z}\epsilon_{c,i}|\mathbf{E}_{c,i}|^2
+dV=\mathrm{Re}\left(c\,d\tilde{V}\right),\qquad c=\frac{V^2}{\tilde{V}^2},
 \end{aligned}\end{equation}$$
+so in the form above the adjoint source and the explicit term are
 $$\begin{equation}\begin{aligned}
-U=\sum_i W_i
-\Delta V_i\end{aligned}\end{equation}$$
-$$\begin{equation}\begin{aligned}
-W_{\mathrm{max}}=\mathrm{max}_i\left(\sum_{c\in\rho,\phi,z}\epsilon_{c,i}|\mathbf{E}_{c,i}|^2\right)
+\frac{\partial V}{\partial\mathbf{e}}=\frac{c}{2}\frac{\partial\tilde{V}}{\partial\mathbf{e}},\qquad \frac{\partial V}{\partial\epsilon}=\mathrm{Re}\left(c\,\frac{\partial\tilde{V}}{\partial\epsilon}\right).
 \end{aligned}\end{equation}$$
-
-Then
-
-$$\begin{equation}\begin{aligned}
-V=\frac{U}{W_{\mathrm{max}}}
-\end{aligned}\end{equation}$$
-
-Note that $\mathbf{e} = \mathbf{E}$. So for $\frac{\partial V}{\partial \mathbf{E}}$, we use the quotient rule:
-
-$$\begin{equation}\begin{aligned}
-\frac{\partial V}{\partial E_{c,j}}&=\frac{W_\mathrm{max}\frac{\partial U}{\partial \mathbf{E}_{c,j}}-U\frac{\partial W_{\mathrm{max}}}{\partial \mathbf{E}_{c,j}}}{(W_{\mathrm{max}})^2}\\
-&=\frac{1}{W_{\mathrm{max}}}\frac{\partial U}{\partial \mathbf{E}_{c,j}}-\frac{U}{(W_{\mathrm{max}})^2}\frac{\partial W_{\mathrm{max}}}{\partial \mathbf{E}_{c,j}}
-\end{aligned}\end{equation}$$
-
-For $\frac{\partial U}{\partial \mathbf{E}_{c,j}}$
-$$\begin{equation}\begin{aligned}
-\frac{\partial U}{\partial \mathbf{E}_{c,j}} &= \frac{\partial}{\partial \mathbf{E}_{c,j}}\left(\sum_i W_i \Delta V_i\right)\\
-&=\frac{\partial}{\partial \mathbf{E}_{c,j}}\left(\sum_i \left[\sum_{c\in\rho,\phi,z}\epsilon_{c,i}|\mathbf{E}_{c,i}|^2\right] \Delta V_i\right)\\
-&=\sum_i\epsilon_{c,i}\Delta V_i \frac{\partial}{\partial \mathbf{E}_{c,j}}|E_{c,i}|^2\\
-&=\sum_i\epsilon_{c,i}\Delta V_i \frac{\partial}{\partial \mathbf{E}_{c,j}}E_{c,i}\bar{E}_{c,i}\\
-&=\sum_i\epsilon_{c,i}\Delta V_i \bar{E}_{c,i}\frac{\partial}{\partial \mathbf{E}_{c,j}}E_{c,i}\\
-&=\sum_i\epsilon_{c,i}\Delta V_i \bar{E}_{c,i}\delta_{ij}\\
-&=\epsilon_{c,j}\Delta V_j \bar{E}_{c,j}\\
-\end{aligned}\end{equation}$$
-
-For $\frac{\partial W_{\mathrm{max}}}{\partial \mathbf{E}_{c,j}}$, note that the max is attained at cell $i^*$, then
-$$\begin{equation}\begin{aligned}
-\frac{\partial W_{\mathrm{max}}}{\partial \mathbf{E}_{c,j}} = \frac{\partial}{\partial \mathbf{E}_{c,j}}\sum_i W_{i}\delta_{i,i^*}
-&= \sum_i\left(\frac{\partial}{\partial \mathbf{E}_{c,j}} W_{i}\right) \delta_{i,i^*}\\
-&= \sum_i\left(\frac{\partial}{\partial \mathbf{E}_{c,j}} \sum_{c\in\rho,\phi,z}\epsilon_{c,i}|\mathbf{E}_{c,i}|^2\right) \delta_{i,i^*}\\
-&= \sum_i\sum_{c\in\rho,\phi,z}\epsilon_{c,i}\left(\frac{\partial}{\partial \mathbf{E}_{c,j}}|\mathbf{E}_{c,i}|^2\right) \delta_{i,i^*}\\
-&= \sum_i\sum_{c\in\rho,\phi,z}\epsilon_{c,i} \bar{\mathbf{E}}_{c,i}\delta_{ij} \delta_{i,i^*}\\
-&= \epsilon_{c,j} \bar{\mathbf{E}}_{c,j} \delta_{j,i^*}\\
-\end{aligned}\end{equation}$$
-
-Thus, our expression for $\frac{\partial V}{\partial E_{c,j}}$ is now
-$$\begin{equation}\begin{aligned}
-\frac{\partial V}{\partial E_{c,j}} = \frac{\epsilon_{c,j}\Delta V_j \bar{E}_{c,j}}{W_{\mathrm{max}}} - \frac{U\epsilon_{c,j} \bar{\mathbf{E}}_{c,j} \delta_{j,i^*}}{(W_{\mathrm{max}})^2}
-\end{aligned}\end{equation}$$
-
-Using $U = V\ W_{\mathrm{max}}$, we have
-$$\begin{equation}\begin{aligned}
-\frac{\partial V}{\partial E_{c,j}} &= \frac{\epsilon_{c,j} \bar{E}_{c,j}\Delta V_j}{W_{\mathrm{max}}} - \frac{V\epsilon_{c,j}\bar{\mathbf{E}}_{c,j}\delta_{j,i^*}}{W_{\mathrm{max}}}\\
-&= \frac{\epsilon_{c,j} \bar{E}_{c,j}}{W_{\mathrm{max}}}\left(\Delta V_j-V\delta_{j,i^*}\right)
-\end{aligned}\end{equation}$$
-
-So the adjoint source for $V$ is the conjugated field $\bar{E}_{c,j}$ weighted by $\frac{\epsilon_{c,j} \Delta V_j}{W_{\mathrm{max}}}$ minus a spike at a single cell weighted by $V/W_{\mathrm{max}}$.
-
-Since our definition of $V$ includes $\epsilon$, $\frac{\partial V}{\partial \epsilon}\ne 0$.
-
-We still need $\frac{\partial V}{\partial \epsilon}$. It follows a very similar derivation, and ultimately looks like
-$$\begin{equation}\begin{aligned}
-\frac{\partial V}{\partial\epsilon_{c,j}}=\frac{|E_{c,j}|^2}{W_{\max}}\big(\Delta V_j-V\delta_{j,i^*}\big)
-\end{aligned}\end{equation}$$
+When the slab thickness $t$ is optimized, the default emitter $z_0=z_{\mathrm{bot}}+t/2$ moves with it, adding $\frac{\partial V}{\partial t}\mathrel{+}=\frac{1}{2}\mathrm{Re}\left(c\,\frac{\partial\tilde{V}}{\partial z_0}\right)$, with $\frac{\partial\tilde{V}}{\partial z_0}=-\frac{N}{E_0^2}\frac{F_{j+1}-F_j}{z_{j+1}-z_j}$. Finally, in units of $(\lambda/n)^3$ the resonance wavelength enters too: $\frac{d}{dp}\frac{V}{(\lambda/n)^3}=\frac{1}{(\lambda/n)^3}\frac{dV}{dp}-\frac{3V}{\lambda(\lambda/n)^3}\frac{d\lambda}{dp}$.

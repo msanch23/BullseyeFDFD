@@ -112,27 +112,52 @@ end
 
 _pml_fraction(mode, grid, inv_ϵr) = _pml_fraction(_energy_density(mode, grid, inv_ϵr), grid)
 
-function analyze_mode(mode, grid, ϵ, inv_ϵr)
+# Default emitter: on the axis at the slab's mid-plane (the slot centre in a slotted cavity).
+_emitter_z(grid) = (grid.cbg_bot + grid.cbg_top) / 2
+
+# Eρ's axis nodes sit at (ρd[1], zp[j]); the emitter at height z lies between nodes j and j + 1, weights 1 − s, s.
+function _emitter_nodes(grid, z)
+    j = clamp(findlast(grid.zp .<= z), 1, grid.Nz - 1)
+    return j, (z - grid.zp[j]) / (grid.zp[j+1] - grid.zp[j])
+end
+
+# Quasinormal-mode volume at the emitter (Sauvan et al., PRL 110, 237401 (2013)), in µm³:
+#   Ṽ = ∫ ε E·E dṼ / (ε E·E)_emitter,
+# the electric half of ∫(εE·E − μH·H)/2 (equal halves for an eigenmode), over the whole domain with the PML in its
+# stretched coordinates, where the outgoing field decays and the integral converges. The product is non-conjugate:
+# for m = ±1 it pairs the mode with its mirror partner, which W carries (−Eϕ sign, stretched Yee-node volumes).
+# On the axis, (ε E·E) of the linear dipole's standing wave is (ε_ρρ + ε_ϕϕ) Eρ². Ṽ is a ratio of two products
+# quadratic in the mode, so the mode's scale and phase drop out. Purcell: Fp = (3/4π²) Q (λ/n)³ Re(1/Ṽ).
+function _qnm_volume(x, grid, inv_ϵr, W; z_em=_emitter_z(grid))
+    ε  = 1 ./ Vector(diag(inv_ϵr))
+    N  = 2π * sum(W .* ε .* x .^ 2)
+    j, s = _emitter_nodes(grid, z_em)
+    F(jj) = (k = (jj-1)*grid.Nρ + 1; (ε[k] + ε[grid.N + k]) * x[k]^2)
+    E0 = (1 - s) * F(j) + s * F(j+1)
+    return (; Vt = N / E0, N, E0, j, s)
+end
+
+# Refractive index at the emitter, for the (λ/n)³ unit (1 in a slot).
+_n_emitter(ϵ, grid, z_em) = sqrt(real(_cell(ϵ)[1, first(_emitter_nodes(grid, z_em))]))
+
+# weight: the PML stretch the mode was solved with (solve_sim passes it); z_emitter: emitter height on the axis.
+function analyze_mode(mode, grid, ϵ, inv_ϵr;
+                      weight=_reciprocity_weight(grid, mode.λ), z_emitter=nothing)
     W = _energy_density(mode, grid, inv_ϵr)
-
-    idx_cbg_r = findlast(grid.ρd .<= grid.total_cbg_radius)
-
-    total_energy = 0.0
-    for j in grid.idx_cbg_bot:grid.idx_cbg_top, i in 1:idx_cbg_r
-        total_energy += W[i, j] * cell_dV(grid, i, j)
-    end
-    max_W = maximum(W[1:idx_cbg_r, grid.idx_cbg_bot:grid.idx_cbg_top])
 
     CF       = confinement_factor(W, grid)
     pml_frac = _pml_fraction(W, grid)
-    n_cavity = sqrt(maximum(real.(_cell(ϵ)[1, grid.idx_cbg_bot:grid.idx_cbg_top])))
-    V_eff    = (total_energy / max_W) / (mode.λ / n_cavity)^3
+    z_em     = something(z_emitter, _emitter_z(grid))
+    n_cavity = _n_emitter(ϵ, grid, z_em)
+    unit     = (mode.λ / n_cavity)^3
+    V_qnm    = _qnm_volume(mode.raw_E, grid, inv_ϵr, weight; z_em).Vt / unit
+    V_eff    = 1 / real(1 / V_qnm)
     Fp       = (3.0 / (4.0*π^2)) * (mode.Q / V_eff)
 
     E_squared = abs2.(mode.Eρ) .+ abs2.(mode.Eϕ) .+ abs2.(mode.Ez)
     normE     = sqrt.(E_squared)
 
-    return (; λ=mode.λ, Q=mode.Q, V_eff, Fp, CF, pml_frac,
+    return (; λ=mode.λ, Q=mode.Q, V_eff, Fp, CF, pml_frac, V_qnm,
               raw_E=mode.raw_E, mode.Eρ, mode.Eϕ, mode.Ez,
               E_squared, normE, W, n_cavity, k_sq=mode.k_sq)
 end

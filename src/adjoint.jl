@@ -88,15 +88,6 @@ end
 
 _shifted_lu(A, k_sq) = lu(A - (k_sq + 1e-6)*I)
 
-function _reciprocity_weight(grid, λ; m=1)
-    Sρp, Sρd, Szp, Szd, ρ̃p, ρ̃d = s_vectors(grid, λ)
-    aρ = ρ̃d .* grid.Δρp .* Sρd
-    aϕ = ρ̃p .* grid.Δρd .* Sρp
-    az = copy(aϕ); m == 0 && (az[1] = grid.ρd[1]^2 / 2)
-    ℓzp = grid.Δzd .* Szp; ℓzd = grid.Δzp .* Szd
-    return vcat(vec(aρ * transpose(ℓzp)), vec(-aϕ * transpose(ℓzp)), vec(az * transpose(ℓzd)))
-end
-
 function _left_eigvec(W, A, inv_ϵr, x, k_sq, grid)
     z  = W .* x ./ Vector(diag(inv_ϵr))
     ax = [2grid.N + (j-1)*grid.Nρ + 1 for j in 1:grid.Nz]
@@ -141,47 +132,43 @@ function _dk2_dp(design, mode, grid, A, inv_ϵr, M, εof, W; δ=1e-7)
     return _dk2_dparams(design, grad_ε, εof, grid; δ=δ), y, b
 end
 
-function _V_terms(mode, grid, ϵ, inv_ϵr; top=grid.cbg_top)
-    W  = _energy_density(mode, grid, inv_ϵr)
-    ir = findlast(grid.ρd .<= grid.total_cbg_radius)
-    fz = [clamp((min(grid.zp[j+1], top) - max(grid.zp[j], grid.cbg_bot)) / grid.Δzp[j], 0.0, 1.0)
-          for j in 1:grid.Nz]
-    fz[fz .< 1e-9] .= 0.0
-    ΔV  = [cell_dV(grid, i, j) for i in 1:grid.Nρ, j in 1:grid.Nz]
-    box = ((1:grid.Nρ) .<= ir) .* transpose(fz)
-    Wmax, istar = findmax(ifelse.(box .> 0, W, -Inf))
-    Vphys = sum(W .* ΔV .* box) / Wmax
-    n_cav = sqrt(maximum(real.(_cell(ϵ)[1, fz .> 0])))
-    Veff  = Vphys / (mode.λ/n_cav)^3
-    return (; ΔV, box, Wmax, istar, Vphys, Veff, n_cav)
+# V_eff = Vphys / (λ/n)³ with Vphys = 1/Re(1/Ṽ), Ṽ the quasinormal-mode volume at the emitter (postprocess.jl).
+function _V_terms(mode, grid, ϵ, inv_ϵr, W; z_em=_emitter_z(grid))
+    q     = _qnm_volume(mode.raw_E, grid, inv_ϵr, W; z_em)
+    Vphys = 1 / real(1 / q.Vt)
+    n_cav = _n_emitter(ϵ, grid, z_em)
+    return (; q..., Vphys, Veff = Vphys / (mode.λ/n_cav)^3, n_cav)
 end
 
-function _dV_sources(mode, t, inv_ϵr, grid)
-    N = grid.N; d = diag(inv_ϵr)
-    εr = real.(reshape(1.0 ./ d[1:N],    grid.Nρ, grid.Nz))
-    εϕ = real.(reshape(1.0 ./ d[N+1:2N], grid.Nρ, grid.Nz))
-    εz = real.(reshape(1.0 ./ d[2N+1:3N],grid.Nρ, grid.Nz))
-    κ = t.box .* t.ΔV; κ[t.istar] -= t.Vphys; κ ./= t.Wmax
-    Eρ, Eϕ, Ez = mode.Eρ, mode.Eϕ, mode.Ez
-    sρ = εr .* conj.(Eρ) .* κ; sϕ = εϕ .* conj.(Eϕ) .* κ; sz = εz .* conj.(Ez) .* κ
-    sρ[1, :] .= (εr[1, :] .+ εϕ[1, :]) .* conj.(Eρ[1, :]) .* κ[1, :]
-    sϕ[1, :] .= 0; sz[1, :] .= 0
-    dρ = abs2.(Eρ) .* κ; dϕ = abs2.(Eϕ) .* κ; dz = abs2.(Ez) .* κ
-    dϕ[1, :] .= abs2.(Eρ[1, :]) .* κ[1, :]; dz[1, :] .= 0
-    return vcat(vec(sρ), vec(sϕ), vec(sz)), vcat(vec(dρ), vec(dϕ), vec(dz))
+# Ṽ = N/E0 is holomorphic in the mode x and in the Yee ε (no conjugates), so dṼ = gx·dx + gε·dε, and
+# dVphys = Re(c·dṼ) with c = Vphys²/Ṽ². gx·x = 0 (Ṽ is homogeneous of degree 0), so the mode's normalization
+# drops out of the adjoint solve.
+function _dV_sources(x, t, inv_ϵr, W, grid)
+    ε  = 1 ./ Vector(diag(inv_ϵr))
+    gx = (4π / t.E0) .* W .* ε .* x
+    gε = (2π / t.E0) .* W .* x .^ 2
+    r  = t.N / t.E0^2
+    for (jj, w) in ((t.j, 1 - t.s), (t.j + 1, t.s))
+        k = (jj-1)*grid.Nρ + 1
+        gx[k] -= r * w * 2 * (ε[k] + ε[grid.N + k]) * x[k]
+        gε[k] -= r * w * x[k]^2; gε[grid.N + k] -= r * w * x[k]^2
+    end
+    c = t.Vphys^2 / t.Vt^2
+    return c .* gx ./ 2, c .* gε
 end
 
-function _dV_dp(design, mode, grid, ϵ, inv_ϵr, εof, A, F, ψ, b, dk2; δ=1e-7,
-                top=grid.cbg_top, it=nothing)
+# it: index of tCBG in the design vector, if optimized; the emitter (mid-plane) then rises by δ/2 per δ.
+function _dV_dp(design, mode, grid, ϵ, inv_ϵr, εof, A, F, ψ, b, dk2, W; δ=1e-7,
+                z_em=_emitter_z(grid), it=nothing)
     x = mode.raw_E
-    t = _V_terms(mode, grid, ϵ, inv_ϵr; top)
-    src, dir = _dV_sources(mode, t, inv_ϵr, grid)
+    t = _V_terms(mode, grid, ϵ, inv_ϵr, W; z_em)
+    src, dir = _dV_sources(x, t, inv_ϵr, W, grid)
     v   = _adj_field(F, A, mode.k_sq, ψ, x, src)
     dAφ = _dk2_dparams(design, _dk2_deps(conj(v) .* b, inv_ϵr), εof, grid; δ=δ)
     dVp = 2 .* real.(dot(v, x) .* dk2 .- dAφ) .+
           real.(_dk2_dparams(design, dir, εof, grid; δ=δ))
-    it === nothing || (dVp[it] += (_V_terms(mode, grid, ϵ, inv_ϵr; top=top+δ).Vphys -
-                                   _V_terms(mode, grid, ϵ, inv_ϵr; top=top-δ).Vphys) / 2δ)
+    it === nothing || (dVp[it] += (_V_terms(mode, grid, ϵ, inv_ϵr, W; z_em=z_em+δ/2).Vphys -
+                                   _V_terms(mode, grid, ϵ, inv_ϵr, W; z_em=z_em-δ/2).Vphys) / 2δ)
     k  = sqrt(mode.k_sq)
     dλ = -2π/real(k)^2 .* real.(dk2 ./ (2k))
     ∇V = dVp ./ (mode.λ/t.n_cav)^3 .- 3*t.Veff/mode.λ .* dλ
@@ -597,8 +584,8 @@ function adj_opt(seed_design, FOMs;
                 F = needs_F ? _shifted_lu(A, rm.k_sq) : nothing
                 fields = Dict{Symbol,Tuple{Float64,Vector{Float64}}}()
                 if needs_V
-                    top = grid.cbg_bot + _unpack(x, nw, tspec, substrates, tCBG)[3]
-                    ∇V, Veff = _dV_dp(x, rm, grid, ϵ, inv_ϵr, εof, A, F, y, b, dk2; δ=1e-7, top, it)
+                    z_em = grid.cbg_bot + _unpack(x, nw, tspec, substrates, tCBG)[3] / 2
+                    ∇V, Veff = _dV_dp(x, rm, grid, ϵ, inv_ϵr, εof, A, F, y, b, dk2, W; δ=1e-7, z_em, it)
                     fields[:V] = (Veff, ∇V)
                 end
                 if needs_ηG

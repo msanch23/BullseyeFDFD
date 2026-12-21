@@ -605,6 +605,28 @@ const grid = conformal_grid(geom, λ; gridkw...)
         @test BullseyeFDFD._flux_terms(md, gsolve, sc.Ce).top_frac ≈ md.P_top / md.P_total  rtol=1e-12
     end
 
+    # Quasinormal-mode volume (Sauvan et al. 2013): with the PML in its stretched coordinates the integral converges,
+    # so Ṽ stops depending on the PML once the PML absorbs; the mode's scale and phase drop out of the ratio.
+    @testset "QNM mode volume — PML independence, scale, emitter" begin
+        B = BullseyeFDFD
+        mode_at(pml) = (g = conformal_grid(geom, λ; λPts=10, geoPts=6, PMLρ=pml, PMLz_bot=pml, PMLz_top=pml,
+                                           padρ=0.3, padz_bot=0.3, padz_top=0.3);
+                        s = solve_sim(g, build_epsilon(geom, g), λ; Nmodes=4, report=false, plots=false);
+                        s.modes[B._select_index(s.modes, λ, nothing, g, s.inv_ϵr)])
+        m5, m8 = mode_at(0.5), mode_at(0.8)
+        @test isapprox(m5.V_qnm, m8.V_qnm; rtol=1e-3)
+        @test m5.V_eff ≈ 1 / real(1 / m5.V_qnm)
+        @test m5.Fp ≈ 3 / (4π^2) * m5.Q / m5.V_eff
+        sc = solve_sim(gsolve, εsolve, λ; Nmodes=1, report=false, plots=false); md = sc.modes[1]
+        W  = B._reciprocity_weight(gsolve, λ)
+        @test B._qnm_volume((0.3 - 2im) .* md.raw_E, gsolve, sc.inv_ϵr, W).Vt ≈
+              B._qnm_volume(md.raw_E, gsolve, sc.inv_ϵr, W).Vt  rtol=1e-12
+        mid = (gsolve.cbg_bot + gsolve.cbg_top) / 2
+        @test analyze_mode(md, gsolve, εsolve, sc.inv_ϵr; weight=W, z_emitter=mid).V_qnm ≈ md.V_qnm  rtol=1e-12
+        @test !isapprox(analyze_mode(md, gsolve, εsolve, sc.inv_ϵr; weight=W, z_emitter=mid + 0.05).V_qnm, md.V_qnm;
+                        rtol=1e-3)
+    end
+
     # -- adjoint ------------------------------------------------------------
     # _reciprocity_weight mirrors CeChOperators: W·Ch·Ce is complex-symmetric, so the left eigenvector
     # of A = ε⁻¹·Ch·Ce is W·ε·x. The residual catches drift if either side changes.
@@ -621,25 +643,25 @@ const grid = conformal_grid(geom, λ; gridkw...)
     end
 
     # Adjoint vs central finite differences on the frozen grid, for a width (eye) and a thickness (tCBG):
-    # dk² (eigenvalue path), V (tracking box) and η (far field + flux, field path).
+    # dk² (eigenvalue path), V (QNM volume, emitter on the mid-plane, which tCBG moves) and η (far field + flux).
     @testset "adjoint gradients vs finite differences" begin
         B  = BullseyeFDFD; NA = 0.4
         gk = (; λPts=10, geoPts=6, PMLρ=0.3, PMLz_bot=0.3, PMLz_top=0.3, padρ=0.3, padz_bot=0.3, padz_top=0.3)
         p0 = [design; tCBG]; it = length(p0)
         g, M, εof, Ce, W = B._adjoint_setup(p0, substrates, nClad, nSiN, tCBG, false, λ, 1, gk;
                                             tspec=B._thickness_spec((; tCBG=(0.15, 0.22)), substrates))
-        top(p) = g.cbg_bot + p[it]
+        zem(p) = g.cbg_bot + p[it] / 2
         solve(p) = (ϵ = εof(p); iϵ = B.material_tensors(ϵ, g)[1]; A = iϵ * M;
                     (B._solve_eig(A, g, λ, 10, 1e-12, 3000), ϵ, iϵ, A))
         raw, ϵ, iϵ, A = solve(p0)
         md = B._select_mode(raw, λ; grid=g, inv_ϵr=iϵ)
         F  = B._shifted_lu(A, md.k_sq)
         dk2, y, b = B._dk2_dp(p0, md, g, A, iϵ, M, εof, W)
-        ∇V, _ = B._dV_dp(p0, md, g, ϵ, iϵ, εof, A, F, y, b, dk2; top=top(p0), it)
+        ∇V, _ = B._dV_dp(p0, md, g, ϵ, iϵ, εof, A, F, y, b, dk2, W; z_em=zem(p0), it)
         ∇η, _ = B._dη_dp(p0, md, g, iϵ, εof, A, F, y, b, dk2, Ce; NA)
         function obs(p)                                     # track the base mode by eigenvalue
             raw, ϵ, iϵ, _ = solve(p); m = argmin(r -> abs(r.k_sq - md.k_sq), raw)
-            (m.k_sq, B._V_terms(m, g, ϵ, iϵ; top=top(p)).Veff, B.analyze_collection(m, g, Ce; NA).η)
+            (m.k_sq, B._V_terms(m, g, ϵ, iϵ, W; z_em=zem(p)).Veff, B.analyze_collection(m, g, Ce; NA).η)
         end
         for k in (1, it)
             δ = 1e-6; pp = copy(p0); pp[k] += δ; pm = copy(p0); pm[k] -= δ

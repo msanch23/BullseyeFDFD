@@ -110,7 +110,7 @@ version = "0.1.10"
 deps = ["Arpack", "Dates", "LBFGSB", "LineSearches", "LinearAlgebra", "Optim", "Plots", "Printf", "SparseArrays", "SpecialFunctions"]
 path = ".."
 uuid = "830c5485-98b4-4259-909c-01fc509337e2"
-version = "0.6.0"
+version = "0.6.1"
 
 [[deps.Bzip2_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl"]

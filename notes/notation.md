@@ -61,7 +61,8 @@ spelled out in-text — the gloss is the usual one.
 |---|---|---|
 | $\lambda = 2\pi/\mathrm{Re}(k_0)$ | Wavelength | [system-assembly.md](system-assembly.md) |
 | $Q = \mathrm{Re}(k_0)/2\lvert\mathrm{Im}(k_0)\rvert$ | Quality factor (modal loss) | [system-assembly.md](system-assembly.md) |
-| $V$ | Modal volume | [system-assembly.md](system-assembly.md) |
+| $V$ | Modal volume: $1/\mathrm{Re}(1/\tilde{V})$, the real volume in $F_p$ | [adjoint.md](adjoint.md) |
+| $\tilde{V}$ | Quasinormal-mode volume at the emitter (complex) | [adjoint.md](adjoint.md) |
 | $\eta$ | Collection efficiency | [system-assembly.md](system-assembly.md) |
 
 > **Symbol clash:** $\eta$ (collection efficiency) vs $\eta_0$ (free-space impedance) are unrelated despite the shared letter.

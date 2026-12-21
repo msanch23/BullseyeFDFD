@@ -37,7 +37,7 @@ Requires Julia ≥ 1.12.
 - Conformal Auto-Meshing
 - Anisotropic Subpixel-Smoothed Materials
 - Stretched Coordinate-Perfectly Matched Layers (SC-PMLs)
-- Eigenmode solver — λ, Q, mode volume, Purcell factor, confinement factor
+- Eigenmode solver — λ, Q, quasinormal-mode volume at the emitter, Purcell factor, confinement factor
 - Far-field and collection efficiency into a numerical aperture
 - Driven-dipole solver — LDOS Purcell factor
 - Adjoint gradient optimization (L-BFGS-B) of feature widths and layer thicknesses, with λ, Q, V, Fp, η and ηG targets
@@ -190,6 +190,7 @@ sim.modes[1].Q         # eigenmode quantities (Q, V_eff, Fp, CF, η, gaussicity)
 sim.driven.Purcell     # LDOS Purcell factor (P_struct / P_bulk)
 sim.driven.normE       # |E| of the driven field
 ```
+`V_eff` is the quasinormal-mode volume at the emitter (Sauvan et al., PRL 110, 237401 (2013)), in (λ/n)³ with n at the emitter: the field's non-conjugate ε**E**·**E** integrated over the whole domain, PML included, divided by its value at the emitter, and V_eff = 1/Re(1/Ṽ) so that Fp = 3Q/(4π²V_eff) is the resonance's Purcell factor at the emitter. The emitter sits on the axis at the slab's mid-plane (the slot center in a slotted cavity); `solve_sim(...; z_emitter=z)` moves it along the axis. The complex Ṽ is `sim.modes[k].V_qnm`. The driven-dipole LDOS adds the non-resonant background to Fp.
 ### Optimization
 Adjoint gradients and L-BFGS-B optimize the feature widths, and optionally tCBG and the substrate thicknesses, within bounds.
 #### Figures of Merit
@@ -280,6 +281,7 @@ Ratios are FDFD/COMSOL, and r is the correlation along the sweep (how well the t
 - λ agrees to 0.03 % (≈ 0.2 nm). The gap closes with refinement: the convergence study extrapolates λ = 780.22 ± 0.13 nm, against COMSOL's 780.20.
 - CF and Ceff_NA agree on average within about 1–2 %.
 - Q reads 1–2.5 % lower and V 1–1.6 % higher than COMSOL, and Fp inherits both (2–4 % low).
+- V and Fp in this table use v0.6.0's definition (energy in the slab, normalized by its maximum), which the COMSOL model computes the same way; the quasinormal-mode V of v0.6.1 is not yet compared against COMSOL.
 - Every quantity tracks along the sweeps: r ≥ 0.97.
 
 ### Adjoint gradients

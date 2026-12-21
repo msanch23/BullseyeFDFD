@@ -129,3 +129,15 @@ function CeChOperators(grid::CylindricalGrid, λ; m=1, pml_kwargs...)
 
     return Ce, Ch
 end;
+
+# Stretched (PML) Yee-node volumes per 2π, with the ϕ-mirror sign on Eϕ: the weight of the non-conjugate
+# reciprocity product between the e^{imϕ} mode and its −m partner. W·Ch·Ce is complex-symmetric, so the
+# left eigenvector of A = ε⁻¹·Ch·Ce is W·ε·x, and Σ W ε x² is the electric half of the quasinormal-mode norm.
+function _reciprocity_weight(grid, λ; m=1, pml_kwargs...)
+    Sρp, Sρd, Szp, Szd, ρ̃p, ρ̃d = s_vectors(grid, λ; pml_kwargs...)
+    aρ = ρ̃d .* grid.Δρp .* Sρd
+    aϕ = ρ̃p .* grid.Δρd .* Sρp
+    az = copy(aϕ); m == 0 && (az[1] = grid.ρd[1]^2 / 2)
+    ℓzp = grid.Δzd .* Szp; ℓzd = grid.Δzp .* Szd
+    return vcat(vec(aρ * transpose(ℓzp)), vec(-aϕ * transpose(ℓzp)), vec(az * transpose(ℓzd)))
+end
