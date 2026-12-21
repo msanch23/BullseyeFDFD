@@ -197,6 +197,9 @@ function analyze_driven(driven, grid)
     return (; driven..., power, Purcell=NaN)
 end
 
+# Modes that barely reach the emitter (e.g. PML modes) have a huge |V|; print those compactly.
+_fmt_V(V) = abs(V) < 1e3 ? @sprintf("%.4f", V) : @sprintf("%.1e", V)
+
 function report_modes(modes)
     isempty(modes) && return
     has_coll = hasproperty(first(modes), :η)
@@ -212,11 +215,11 @@ function report_modes(modes)
     println(repeat("-", w))
     for (i, m) in enumerate(modes)
         if has_coll
-            @printf("%-4d | %-7.2f | %-6.1f | %-7.4f | %-5.1f | %-6.2f | %-6.4f | %-6.4f | %-5.3f\n",
-                    i, m.λ*1000, m.Q, m.V_eff, m.Fp, 100*m.η, m.gaussicity, m.CF, m.pml_frac)
+            @printf("%-4d | %-7.2f | %-6.1f | %-7s | %-5.1f | %-6.2f | %-6.4f | %-6.4f | %-5.3f\n",
+                    i, m.λ*1000, m.Q, _fmt_V(m.V_eff), m.Fp, 100*m.η, m.gaussicity, m.CF, m.pml_frac)
         else
-            @printf("%-4d | %-7.2f | %-6.1f | %-7.4f | %-5.1f | %-6.4f | %-5.3f\n",
-                    i, m.λ*1000, m.Q, m.V_eff, m.Fp, m.CF, m.pml_frac)
+            @printf("%-4d | %-7.2f | %-6.1f | %-7s | %-5.1f | %-6.4f | %-5.3f\n",
+                    i, m.λ*1000, m.Q, _fmt_V(m.V_eff), m.Fp, m.CF, m.pml_frac)
         end
     end
     println(repeat("=", w)); println()
